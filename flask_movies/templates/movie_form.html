@@ -1,9 +1,6 @@
-{% from "form_helpers.html" import csrf_input, show_errors %}
+{% include "form_errors.html" %}
 
-{{ show_errors(errors) }}
-
-<form method="post" action="{{ form_action }}">
-    {{ csrf_input() }}
+<form method="post">
     <p>
         <label for="title">Название</label>
         <input type="text" id="title" name="title" value="{{ form.title|default('') }}" maxlength="200" required>

@@ -4,7 +4,6 @@
 
 {% block content %}
     <h2>Редактировать фильм</h2>
-    {% set form_action = url_for('movies.edit_movie', movie_id=movie.id) %}
     {% include "movie_form.html" %}
-    <a href="{{ url_for('movies.detail', movie_id=movie.id) }}">Вернуться к фильму</a>
+    <a href="{{ url_for('detail', movie_id=movie.id) }}">Вернуться к фильму</a>
 {% endblock %}

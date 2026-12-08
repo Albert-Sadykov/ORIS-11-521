@@ -1,8 +1,9 @@
+import os
 import sqlite3
 
-from flask import current_app, g
+DATABASE = "instance/movies.sqlite3"
 
-DEMO_MOVIES = (
+STARTER_MOVIES = (
     (
         "Назад в будущее",
         "Школьник Марти отправляется в прошлое на машине времени.",
@@ -20,45 +21,29 @@ DEMO_MOVIES = (
     ),
 )
 
-MOVIE_SELECT = """
-    SELECT m.id, m.title, m.description, d.name AS director
-    FROM movies AS m
-    JOIN directors AS d ON d.id = m.director_id AND d.user_id = m.user_id
-"""
+
+def connect():
+    database = sqlite3.connect(DATABASE)
+    database.row_factory = sqlite3.Row
+    database.execute("PRAGMA foreign_keys = ON")
+    return database
 
 
-def get_db():
-    if "db" not in g:
-        database = sqlite3.connect(current_app.config["DATABASE"])
-        g.db = database
-        database.row_factory = sqlite3.Row
-        database.execute("PRAGMA foreign_keys = ON")
-    return g.db
+def init_db():
+    os.makedirs("instance", exist_ok=True)
+    with open("schema.sql", encoding="utf-8") as file:
+        schema = file.read()
 
-
-def close_db(error=None):
-    database = g.pop("db", None)
-    if database is not None:
+    database = connect()
+    try:
+        database.executescript(schema)
+    finally:
         database.close()
 
 
-def init_app(app):
-    app.teardown_appcontext(close_db)
-    app.register_error_handler(sqlite3.Error, render_database_error)
-    with app.app_context(), app.open_resource("schema.sql", mode="r") as schema:
-        get_db().executescript(schema.read())
-
-
-def render_database_error(error):
-    current_app.logger.error("SQLite operation failed", exc_info=error)
-    code = getattr(error, "sqlite_errorcode", None)
-    if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
-        return "База данных занята. Повторите попытку.", 503
-    return "Произошла ошибка базы данных.", 500
-
-
 def create_user(username, password_hash):
-    with get_db() as database:
+    database = connect()
+    try:
         cursor = database.execute(
             """
             INSERT INTO users (username, password_hash) VALUES (?, ?)
@@ -66,38 +51,72 @@ def create_user(username, password_hash):
             """,
             (username, password_hash),
         )
-        if not cursor.rowcount:
+        if cursor.rowcount == 0:
             return None
+
         user_id = cursor.lastrowid
-        for title, description, director in DEMO_MOVIES:
+        for title, description, director in STARTER_MOVIES:
             _insert_movie(database, user_id, title, description, director)
-    return user_id
+
+        database.commit()
+        return user_id
+    finally:
+        database.close()
 
 
 def get_user(user_id):
-    cursor = get_db().execute("SELECT id, username FROM users WHERE id = ?", (user_id,))
-    return cursor.fetchone()
+    database = connect()
+    try:
+        return database.execute(
+            "SELECT id, username FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+    finally:
+        database.close()
 
 
 def get_user_for_login(username):
-    cursor = get_db().execute(
-        "SELECT id, password_hash FROM users WHERE username = ?", (username,)
-    )
-    return cursor.fetchone()
+    database = connect()
+    try:
+        return database.execute(
+            "SELECT id, password_hash FROM users WHERE username = ?", (username,)
+        ).fetchone()
+    finally:
+        database.close()
 
 
 def list_movies(user_id):
-    cursor = get_db().execute(
-        MOVIE_SELECT + "WHERE m.user_id = ? ORDER BY m.id", (user_id,)
-    )
-    return cursor.fetchall()
+    database = connect()
+    try:
+        return database.execute(
+            """
+            SELECT movies.id, movies.title, movies.description, directors.name AS director
+            FROM movies
+            JOIN directors ON directors.id = movies.director_id
+                AND directors.user_id = movies.user_id
+            WHERE movies.user_id = ?
+            ORDER BY movies.id
+            """,
+            (user_id,),
+        ).fetchall()
+    finally:
+        database.close()
 
 
 def get_movie(user_id, movie_id):
-    cursor = get_db().execute(
-        MOVIE_SELECT + "WHERE m.user_id = ? AND m.id = ?", (user_id, movie_id)
-    )
-    return cursor.fetchone()
+    database = connect()
+    try:
+        return database.execute(
+            """
+            SELECT movies.id, movies.title, movies.description, directors.name AS director
+            FROM movies
+            JOIN directors ON directors.id = movies.director_id
+                AND directors.user_id = movies.user_id
+            WHERE movies.user_id = ? AND movies.id = ?
+            """,
+            (user_id, str(movie_id)),
+        ).fetchone()
+    finally:
+        database.close()
 
 
 def _get_or_create_director(database, user_id, name):
@@ -123,29 +142,41 @@ def _insert_movie(database, user_id, title, description, director):
 
 
 def create_movie(user_id, title, description, director):
-    with get_db() as database:
+    database = connect()
+    try:
         _insert_movie(database, user_id, title, description, director)
+        database.commit()
+    finally:
+        database.close()
 
 
 def update_movie(user_id, movie_id, title, description, director):
-    with get_db() as database:
+    database = connect()
+    try:
         director_id = _get_or_create_director(database, user_id, director)
         cursor = database.execute(
             """
             UPDATE movies SET title = ?, description = ?, director_id = ?
             WHERE user_id = ? AND id = ?
             """,
-            (title, description, director_id, user_id, movie_id),
+            (title, description, director_id, user_id, str(movie_id)),
         )
         if not cursor.rowcount:
             database.rollback()
             return False
-    return True
+        database.commit()
+        return True
+    finally:
+        database.close()
 
 
 def delete_movie(user_id, movie_id):
-    with get_db() as database:
+    database = connect()
+    try:
         cursor = database.execute(
-            "DELETE FROM movies WHERE user_id = ? AND id = ?", (user_id, movie_id)
+            "DELETE FROM movies WHERE user_id = ? AND id = ?", (user_id, str(movie_id))
         )
-    return cursor.rowcount == 1
+        database.commit()
+        return cursor.rowcount == 1
+    finally:
+        database.close()

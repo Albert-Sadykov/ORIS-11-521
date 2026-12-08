@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-{% from "form_helpers.html" import csrf_input %}
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
@@ -10,18 +9,17 @@
     <header>
         <h1>Список фильмов</h1>
         <nav>
-            {% if g.user %}
-                <a href="{{ url_for('movies.index') }}">Главная</a>
-                <a href="{{ url_for('movies.add_movie') }}">Добавить фильм</a>
+            {% if session.user_id %}
+                <a href="{{ url_for('index') }}">Главная</a>
+                <a href="{{ url_for('add_movie') }}">Добавить фильм</a>
             {% else %}
-                <a href="{{ url_for('auth.login') }}">Войти</a>
-                <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a>
+                <a href="{{ url_for('login') }}">Войти</a>
+                <a href="{{ url_for('register') }}">Зарегистрироваться</a>
             {% endif %}
         </nav>
-        {% if g.user %}
-            <form method="post" action="{{ url_for('auth.logout') }}">
-                {{ csrf_input() }}
-                <span>{{ g.user.username }}</span>
+        {% if session.user_id %}
+            <form method="post" action="{{ url_for('logout') }}">
+                <span>{{ session.username }}</span>
                 <button type="submit">Выйти</button>
             </form>
         {% endif %}
