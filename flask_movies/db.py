@@ -84,9 +84,12 @@ def get_user_for_login(username):
         database.close()
 
 
-def list_movies(user_id):
+def list_movies(user_id, sort="", query="", director=""):
+    search = query.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    pattern = f"%{search}%"
     database = connect()
     try:
+        database.create_function("lower", 1, str.lower)
         return database.execute(
             """
             SELECT movies.id, movies.title, movies.description, directors.name AS director
@@ -94,7 +97,30 @@ def list_movies(user_id):
             JOIN directors ON directors.id = movies.director_id
                 AND directors.user_id = movies.user_id
             WHERE movies.user_id = ?
-            ORDER BY movies.id
+                AND (? = '' OR directors.name = ?)
+                AND (
+                    LOWER(movies.title) LIKE ? ESCAPE '!'
+                    OR LOWER(movies.description) LIKE ? ESCAPE '!'
+                )
+            ORDER BY CASE WHEN ? = 'title' THEN LOWER(movies.title) END, movies.id
+            """,
+            (user_id, director, director, pattern, pattern, sort),
+        ).fetchall()
+    finally:
+        database.close()
+
+
+def list_directors(user_id):
+    database = connect()
+    try:
+        return database.execute(
+            """
+            SELECT DISTINCT directors.name
+            FROM movies
+            JOIN directors ON directors.id = movies.director_id
+                AND directors.user_id = movies.user_id
+            WHERE movies.user_id = ?
+            ORDER BY directors.name
             """,
             (user_id,),
         ).fetchall()

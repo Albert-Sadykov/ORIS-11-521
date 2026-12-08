@@ -93,13 +93,17 @@ def index():
 
     query = request.args.get("q", "").strip()
     sort = request.args.get("sort", "")
-    films = db.list_movies(user_id)
-    if query:
-        search = query.lower()
-        films = [movie for movie in films if search in movie["title"].lower()]
-    if sort == "title":
-        films.sort(key=lambda movie: movie["title"].lower())
-    return render_template("index.html", movies=films, query=query, sort=sort)
+    selected_director = request.args.get("director", "")
+    films = db.list_movies(user_id, sort, query, selected_director)
+    directors = db.list_directors(user_id)
+    return render_template(
+        "index.html",
+        movies=films,
+        query=query,
+        sort=sort,
+        directors=directors,
+        selected_director=selected_director,
+    )
 
 
 @app.route("/movies/<int:movie_id>")

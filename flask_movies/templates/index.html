@@ -2,8 +2,18 @@
 
 {% block content %}
     <form method="get" action="{{ url_for('index') }}">
-        <label for="q">Поиск по названию</label>
+        <label for="q">Поиск по названию и описанию</label>
         <input type="search" id="q" name="q" value="{{ query }}">
+
+        <label for="director">Режиссёр</label>
+        <select id="director" name="director">
+            <option value="">Все режиссёры</option>
+            {% for director in directors %}
+                <option value="{{ director.name }}"{% if director.name == selected_director %} selected{% endif %}>
+                    {{ director.name }}
+                </option>
+            {% endfor %}
+        </select>
 
         <label for="sort">Сортировка</label>
         <select id="sort" name="sort">
@@ -22,7 +32,7 @@
                 </li>
             {% endfor %}
         </ul>
-    {% elif query %}
+    {% elif query or selected_director %}
         <p>По этому запросу фильмов нет.</p>
     {% else %}
         <p>Пока фильмов нет.</p>
