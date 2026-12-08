@@ -133,7 +133,8 @@ def get_movie(user_id, movie_id):
     try:
         return database.execute(
             """
-            SELECT movies.id, movies.title, movies.description, directors.name AS director
+            SELECT movies.id, movies.user_id, movies.title, movies.description,
+                directors.name AS director
             FROM movies
             JOIN directors ON directors.id = movies.director_id
                 AND directors.user_id = movies.user_id
@@ -141,6 +142,17 @@ def get_movie(user_id, movie_id):
             """,
             (user_id, str(movie_id)),
         ).fetchone()
+    finally:
+        database.close()
+
+
+def movie_exists(movie_id):
+    database = connect()
+    try:
+        movie = database.execute(
+            "SELECT id FROM movies WHERE id = ?", (str(movie_id),)
+        ).fetchone()
+        return movie is not None
     finally:
         database.close()
 

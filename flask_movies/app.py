@@ -106,6 +106,12 @@ def index():
     )
 
 
+def abort_movie_access(movie_id):
+    if db.movie_exists(movie_id):
+        abort(403, description="Нет доступа к этому фильму.")
+    abort(404, description="Фильм не найден.")
+
+
 @app.route("/movies/<int:movie_id>")
 def detail(movie_id):
     user_id = auth.current_user_id()
@@ -114,7 +120,7 @@ def detail(movie_id):
 
     movie = db.get_movie(user_id, movie_id)
     if movie is None:
-        abort(404, description="Фильм не найден.")
+        abort_movie_access(movie_id)
     return render_template("detail.html", movie=movie)
 
 
@@ -143,7 +149,7 @@ def edit_movie(movie_id):
 
     movie = db.get_movie(user_id, movie_id)
     if movie is None:
-        abort(404, description="Фильм не найден.")
+        abort_movie_access(movie_id)
 
     if request.method == "POST":
         values, errors = movies.read_movie_form()
@@ -153,7 +159,7 @@ def edit_movie(movie_id):
             ), 400
 
         if not db.update_movie(user_id, movie_id, **values):
-            abort(404, description="Фильм не найден.")
+            abort_movie_access(movie_id)
         return redirect(url_for("detail", movie_id=movie["id"]))
 
     return render_template("edit.html", movie=movie, form=movie)
@@ -167,7 +173,7 @@ def delete_movie(movie_id):
         return redirect(url_for("login"))
 
     if not db.delete_movie(user_id, movie_id):
-        abort(404, description="Фильм не найден.")
+        abort_movie_access(movie_id)
     if request.method == "DELETE":
         return "", 204
     return redirect(url_for("index"))

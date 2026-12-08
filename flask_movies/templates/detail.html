@@ -6,11 +6,13 @@
     <h2>{{ movie.title }}</h2>
     <p>Режиссёр — {{ movie.director }}</p>
     <p>{{ movie.description }}</p>
-    <form method="get" action="{{ url_for('edit_movie', movie_id=movie.id) }}">
-        <button type="submit">Редактировать</button>
-    </form>
-    <form method="post" action="{{ url_for('delete_movie', movie_id=movie.id) }}">
-        <button type="submit">Удалить фильм</button>
-    </form>
+    {% if session.user_id == movie.user_id %}
+        <form method="get" action="{{ url_for('edit_movie', movie_id=movie.id) }}">
+            <button type="submit">Редактировать</button>
+        </form>
+        <form method="post" action="{{ url_for('delete_movie', movie_id=movie.id) }}">
+            <button type="submit">Удалить фильм</button>
+        </form>
+    {% endif %}
     <a href="{{ url_for('index') }}">Вернуться к списку</a>
 {% endblock %}
